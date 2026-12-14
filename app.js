@@ -36,7 +36,14 @@
   }
   function toMin(hhmm) { var p = hhmm.split(":"); return (+p[0]) * 60 + (+p[1]); }
 
+  /* המערכת של הילדה שנבחרה (שקד / גפן) */
+  function SCH() {
+    var list = window.SCHEDULES || [window.SCHOOL];
+    return list[state.kid] || list[0];
+  }
+
   var state = {
+    kid: load("kid", 0),
     city: load("city2", null),
     group: load("group", "all"),
     photoInterval: load("photoInterval", 30),
@@ -307,36 +314,37 @@
 
   /* ================= מערכת שעות ================= */
   function lessonTimes(lesson) {
-    var a = SCHOOL.bells[lesson.h[0]], b = SCHOOL.bells[lesson.h[lesson.h.length - 1]];
+    var a = SCH().bells[lesson.h[0]], b = SCH().bells[lesson.h[lesson.h.length - 1]];
     return a && b ? [a[0], b[1]] : null;
   }
   function dayEnd(dayIdx) {
-    var ls = SCHOOL.days[dayIdx]; if (!ls || !ls.length) return 0;
+    var ls = SCH().days[dayIdx]; if (!ls || !ls.length) return 0;
     var t = lessonTimes(ls[ls.length - 1]); return t ? toMin(t[1]) : 14 * 60;
   }
   /* איזה יום להראות: היום עד שעה אחרי סוף הלימודים, אחר כך היום הבא */
   function whichDay() {
     var now = new Date(), wd = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
-    if (wd <= 5 && SCHOOL.days[wd] && mins < dayEnd(wd) + 60) return { idx: wd, label: "היום", today: true };
+    if (wd <= 5 && SCH().days[wd] && mins < dayEnd(wd) + 60) return { idx: wd, label: "היום", today: true };
     for (var n = 1; n <= 7; n++) {
       var d = (wd + n) % 7;
-      if (d <= 5 && SCHOOL.days[d] && SCHOOL.days[d].length) return { idx: d, label: n === 1 ? "מחר" : "ביום " + DAYS[d], today: false };
+      if (d <= 5 && SCH().days[d] && SCH().days[d].length) return { idx: d, label: n === 1 ? "מחר" : "ביום " + DAYS[d], today: false };
     }
     return { idx: 0, label: "", today: false };
   }
-  function groupHtml(g) { var G = SCHOOL.groups[g]; return G ? G.icon + " " + G.name : ""; }
+  function groupHtml(g) { var G = SCH().groups[g]; return G ? G.icon + " " + G.name : ""; }
   function colorDot(c) {
-    var C = SCHOOL.colors[c]; if (!C) return "";
+    var C = SCH().colors[c]; if (!C) return "";
     return ' <span class="color-dot" style="background:' + C.hex + '"></span> ' + C.name;
   }
   function dimFor(g) { return state.group !== "all" && g && g !== state.group; }
 
   function renderSchedule() {
-    var w = whichDay(), lessons = SCHOOL.days[w.idx] || [];
+    var w = whichDay(), lessons = SCH().days[w.idx] || [];
     var now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
-    $("schedTitle").textContent = "📚 המערכת של " + w.label + (w.today ? "" : "");
+    $("schedTitle").textContent = "📚 המערכת של " + SCH().kid + " – " + w.label;
+    renderKidSwitch();
     var first = lessons.length ? lessonTimes(lessons[0]) : null, last = lessons.length ? lessonTimes(lessons[lessons.length - 1]) : null;
-    $("schedSub").textContent = "יום " + DAYS[w.idx] + " · " + SCHOOL.className +
+    $("schedSub").textContent = "יום " + DAYS[w.idx] + " · " + SCH().className +
       (first && last ? " · " + first[0] + "–" + last[1] : "");
 
     if (!lessons.length) { $("schedList").innerHTML = '<div class="no-school">אין לימודים 🎉</div>'; return; }
@@ -375,8 +383,24 @@
     for (var b = 0; b < btns.length; b++) btns[b].className = btns[b].getAttribute("data-g") === state.group ? "on" : "";
   }
 
+  /* כפתורי בחירה בין הבנות – מופיעים רק כשיש יותר ממערכת אחת */
+  function renderKidSwitch() {
+    var list = window.SCHEDULES || [], box = $("kidSwitch");
+    if (list.length < 2) { box.style.display = "none"; return; }
+    box.style.display = "";
+    var html = "";
+    for (var i = 0; i < list.length; i++)
+      html += '<button data-k="' + i + '" class="' + (i === state.kid || (!list[state.kid] && i === 0) ? "on" : "") + '">' + (list[i].kidIcon || "") + " " + esc(list[i].kid) + "</button>";
+    box.innerHTML = html;
+    var bs = box.getElementsByTagName("button");
+    for (var b = 0; b < bs.length; b++) bs[b].onclick = function () {
+      state.kid = +this.getAttribute("data-k"); save("kid", state.kid); renderSchedule();
+      if ($("weekModal").className.indexOf("open") >= 0) renderWeekTable();
+    };
+  }
+
   function renderWeekTable() {
-    $("weekClass").textContent = SCHOOL.className;
+    $("weekClass").textContent = SCH().kid + " · " + SCH().className;
     var nowD = new Date(), today = nowD.getDay(), mins = nowD.getHours() * 60 + nowD.getMinutes();
     var html = '<table class="wtable"><tr><th class="hnum">שעה</th>';
     for (var d = 0; d < 6; d++) html += "<th" + (d === today ? ' class="today"' : "") + ">" + DAYS[d] + "</th>";
@@ -386,7 +410,7 @@
       html += '<tr><th class="hnum">' + h + "</th>";
       for (var dd = 0; dd < 6; dd++) {
         if (skip[dd + "_" + h]) continue;
-        var L = null, ls = SCHOOL.days[dd] || [];
+        var L = null, ls = SCH().days[dd] || [];
         for (var i = 0; i < ls.length; i++) if (ls[i].h[0] === h) L = ls[i];
         var tcls = dd === today ? " today" : "";
         var tm = L ? lessonTimes(L) : null;
@@ -410,7 +434,7 @@
     html += "</table>";
     $("weekTable").innerHTML = html;
     var lg = "";
-    for (var c in SCHOOL.colors) if (SCHOOL.colors.hasOwnProperty(c)) lg += "<span>" + colorDot(c) + "</span>";
+    for (var c in SCH().colors) if (SCH().colors.hasOwnProperty(c)) lg += "<span>" + colorDot(c) + "</span>";
     $("weekLegend").innerHTML = lg;
   }
 

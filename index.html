@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -50,6 +50,7 @@
       <div class="card schedule-card">
         <div class="card-title row-between">
           <span id="schedTitle">📚 מערכת שעות</span>
+          <span class="group-switch kid-switch" id="kidSwitch"></span>
           <span class="group-switch" id="groupSwitch">
             <button data-g="all">הכל</button>
             <button data-g="rainbow">🌈 קשת</button>
@@ -134,11 +135,11 @@
   </div>
 </div>
 
-<script src="schedule.js?v=3"></script>
-<script src="quotes.js?v=3"></script>
-<script src="photos.js?v=3"></script>
-<script src="app.js?v=3"></script>
-<script src="calendar.js?v=3"></script>
+<script src="schedule.js?v=4"></script>
+<script src="quotes.js?v=4"></script>
+<script src="photos.js?v=4"></script>
+<script src="app.js?v=4"></script>
+<script src="calendar.js?v=4"></script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {}); }</script>
 </body>
 </html>

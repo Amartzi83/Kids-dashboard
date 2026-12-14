@@ -327,3 +327,5 @@ button { font-family: inherit; cursor: pointer; }
 .dd-grid { grid-template-columns: 1fr 1fr 1fr; }
 .dd-tips { margin-top: 1.2vh; }
 .dd-tip { background: #fff4d6; border-radius: 14px; padding: 1vh 1.2vw; margin-bottom: .7vh; font-size: 2.5vh; font-weight: 600; }
+
+.kid-switch button.on { background: #ffd23f; color: #222; }
