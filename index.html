@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1b2f">
+<title>הדשבורד של הבנות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- רקע תמונות מתחלף -->
+<div id="bg">
+  <div class="bg-layer" id="bgA"></div>
+  <div class="bg-layer" id="bgB"></div>
+  <div class="bg-shade"></div>
+</div>
+<div id="nightShade"></div>
+
+<div id="app">
+
+  <!-- כותרת עליונה -->
+  <header id="top">
+    <div class="top-right">
+      <div id="greeting">שלום!</div>
+      <div id="dateLine"></div>
+    </div>
+    <div id="clock">--:--</div>
+    <div class="top-left">
+      <button class="icon-btn" id="btnFull" title="מסך מלא">⛶</button>
+      <button class="icon-btn" id="btnSettings" title="הגדרות">⚙️</button>
+    </div>
+  </header>
+
+  <main id="grid">
+
+    <!-- עמודה: מזג אוויר -->
+    <section class="col">
+      <div class="card" id="nowCard">
+        <div class="card-title"><span id="cityName">מזג אוויר</span></div>
+        <div class="now-main">
+          <div id="nowIcon" class="now-icon">⏳</div>
+          <div>
+            <div id="nowTemp" class="now-temp">--°</div>
+            <div id="nowDesc" class="now-desc">טוען...</div>
+          </div>
+        </div>
+        <div class="chips" id="nowChips"></div>
+        <div id="tips" class="tips"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⏰ היום שעה-שעה</div>
+        <div id="hourly" class="hourly"></div>
+      </div>
+    </section>
+
+    <!-- עמודה: מערכת שעות -->
+    <section class="col">
+      <div class="card schedule-card">
+        <div class="card-title row-between">
+          <span id="schedTitle">📚 מערכת שעות</span>
+          <span class="group-switch" id="groupSwitch">
+            <button data-g="all">הכל</button>
+            <button data-g="rainbow">🌈 קשת</button>
+            <button data-g="sun">☀️ שמש</button>
+          </span>
+        </div>
+        <div id="schedSub" class="sched-sub"></div>
+        <div id="schedList"></div>
+        <button class="wide-btn" id="btnWeek">📅 כל המערכת השבועית</button>
+      </div>
+    </section>
+
+    <!-- שורה תחתונה: תחזית שבועית -->
+    <section class="card week-card">
+      <div class="card-title">🗓️ תחזית לשבוע</div>
+      <div id="week" class="week"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- חלון: מערכת שבועית -->
+<div class="modal" id="weekModal">
+  <div class="modal-box wide">
+    <button class="close-btn" data-close="weekModal">✕</button>
+    <h2>📅 מערכת שעות – <span id="weekClass"></span></h2>
+    <div id="weekTable"></div>
+    <div id="weekLegend" class="legend"></div>
+  </div>
+</div>
+
+<!-- חלון: הגדרות -->
+<div class="modal" id="settingsModal">
+  <div class="modal-box">
+    <button class="close-btn" data-close="settingsModal">✕</button>
+    <h2>⚙️ הגדרות</h2>
+
+    <label class="set-label">📍 עיר / יישוב</label>
+    <div class="set-row">
+      <input id="citySearch" type="text" placeholder="למשל: תל אביב">
+      <button id="btnCitySearch">חיפוש</button>
+      <button id="btnGeo" title="המיקום שלי">📡</button>
+    </div>
+    <div id="cityResults"></div>
+
+    <label class="set-label">🖼️ החלפת תמונה כל</label>
+    <div class="set-row">
+      <select id="photoInterval">
+        <option value="15">15 שניות</option>
+        <option value="30">30 שניות</option>
+        <option value="60">דקה</option>
+        <option value="300">5 דקות</option>
+      </select>
+    </div>
+
+    <label class="set-label">📸 תמונות נוספות מהטאבלט (נשמרות רק בטאבלט)</label>
+    <div class="set-row">
+      <input id="photoUpload" type="file" accept="image/*" multiple>
+    </div>
+    <div class="set-row">
+      <span id="localCount"></span>
+      <button id="btnClearPhotos">מחיקת תמונות שהוספתי</button>
+    </div>
+
+    <label class="set-label">🌙 מצב לילה (מסך עמום)</label>
+    <div class="set-row">
+      <select id="nightMode">
+        <option value="auto">אוטומטי (21:00–06:30)</option>
+        <option value="off">כבוי</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<script src="schedule.js"></script>
+<script src="photos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

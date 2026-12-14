@@ -1,0 +1,486 @@
+/* הדשבורד של הבנות – קוד פשוט שעובד גם בדפדפנים ישנים (ES5) */
+(function () {
+  "use strict";
+
+  var DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+  var MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+  var DEFAULT_CITY = { name: "תל אביב", lat: 32.0853, lon: 34.7818 };
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function load(key, def) {
+    try { var v = localStorage.getItem("kd_" + key); return v ? JSON.parse(v) : def; } catch (e) { return def; }
+  }
+  function save(key, v) { try { localStorage.setItem("kd_" + key, JSON.stringify(v)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function getJSON(url, ok, fail) {
+    var x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.timeout = 20000;
+    x.onload = function () {
+      if (x.status >= 200 && x.status < 300) { try { ok(JSON.parse(x.responseText)); } catch (e) { if (fail) fail(e); } }
+      else if (fail) fail(x.status);
+    };
+    x.onerror = x.ontimeout = function () { if (fail) fail("net"); };
+    x.send();
+  }
+  function toMin(hhmm) { var p = hhmm.split(":"); return (+p[0]) * 60 + (+p[1]); }
+
+  var state = {
+    city: load("city", null),
+    group: load("group", "all"),
+    photoInterval: load("photoInterval", 30),
+    nightMode: load("nightMode", "auto"),
+    weather: null
+  };
+
+  /* ================= שעון ותאריך ================= */
+  function tickClock() {
+    var d = new Date();
+    $("clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    $("dateLine").textContent = "יום " + DAYS[d.getDay()] + ", " + d.getDate() + " ב" + MONTHS[d.getMonth()] + " " + d.getFullYear();
+    var h = d.getHours(), g;
+    if (h >= 5 && h < 12) g = "בוקר טוב! ☀️";
+    else if (h >= 12 && h < 17) g = "צהריים טובים! 🌤️";
+    else if (h >= 17 && h < 21) g = "ערב טוב! 🌆";
+    else g = "לילה טוב! 🌙";
+    $("greeting").textContent = g;
+
+    var mins = h * 60 + d.getMinutes();
+    var night = state.nightMode === "auto" && (mins >= 21 * 60 || mins < 6 * 60 + 30);
+    $("nightShade").className = night ? "on" : "";
+  }
+
+  /* ================= תמונות רקע ================= */
+  var photoList = [], photoIdx = -1, photoTimer = null, bgFront = "bgA";
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function buildPhotoList(done) {
+    var list = (window.PHOTOS || []).slice();
+    localPhotos.getAll(function (arr) {
+      for (var i = 0; i < arr.length; i++) list.push(arr[i]);
+      photoList = shuffle(list);
+      $("localCount").textContent = "תמונות שנוספו מהטאבלט: " + arr.length;
+      if (done) done();
+    });
+  }
+  function nextPhoto() {
+    if (!photoList.length) return;
+    photoIdx = (photoIdx + 1) % photoList.length;
+    var src = photoList[photoIdx];
+    var img = new Image();
+    img.onload = function () {
+      var back = bgFront === "bgA" ? "bgB" : "bgA";
+      $(back).style.backgroundImage = "url(\"" + src + "\")";
+      $(back).className = "bg-layer show";
+      $(bgFront).className = "bg-layer";
+      bgFront = back;
+    };
+    img.onerror = function () { setTimeout(nextPhoto, 500); };
+    img.src = src;
+  }
+  function restartPhotos() {
+    if (photoTimer) clearInterval(photoTimer);
+    nextPhoto();
+    photoTimer = setInterval(nextPhoto, state.photoInterval * 1000);
+  }
+
+  /* תמונות שמוסיפים מהטאבלט – נשמרות רק במכשיר (IndexedDB) */
+  var localPhotos = (function () {
+    var db = null, ready = [];
+    function open(cb) {
+      if (db) return cb(db);
+      if (!window.indexedDB) return cb(null);
+      ready.push(cb);
+      if (ready.length > 1) return;
+      var req = indexedDB.open("kids_dashboard", 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore("photos", { autoIncrement: true }); };
+      req.onsuccess = function () { db = req.result; var r = ready; ready = []; for (var i = 0; i < r.length; i++) r[i](db); };
+      req.onerror = function () { var r = ready; ready = []; for (var i = 0; i < r.length; i++) r[i](null); };
+    }
+    return {
+      getAll: function (cb) {
+        open(function (d) {
+          if (!d) return cb([]);
+          var out = [], st = d.transaction("photos", "readonly").objectStore("photos");
+          var c = st.openCursor();
+          c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur["continue"](); } else cb(out); };
+          c.onerror = function () { cb(out); };
+        });
+      },
+      add: function (dataUrl, cb) {
+        open(function (d) {
+          if (!d) return cb && cb();
+          var tx = d.transaction("photos", "readwrite");
+          tx.objectStore("photos").add(dataUrl);
+          tx.oncomplete = function () { if (cb) cb(); };
+        });
+      },
+      clear: function (cb) {
+        open(function (d) {
+          if (!d) return cb && cb();
+          var tx = d.transaction("photos", "readwrite");
+          tx.objectStore("photos").clear();
+          tx.oncomplete = function () { if (cb) cb(); };
+        });
+      }
+    };
+  })();
+
+  function resizeFile(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1600, w = img.width, h = img.height, s = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement("canvas");
+        c.width = Math.round(w * s); c.height = Math.round(h * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = function () { cb(null); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /* ================= מזג אוויר ================= */
+  var WX = {
+    0: ["☀️", "שמיים בהירים", "🌙"], 1: ["🌤️", "בהיר ברובו", "🌙"], 2: ["⛅", "מעונן חלקית", "☁️"], 3: ["☁️", "מעונן"],
+    45: ["🌫️", "ערפל"], 48: ["🌫️", "ערפל"],
+    51: ["🌦️", "טפטוף קל"], 53: ["🌦️", "טפטוף"], 55: ["🌧️", "טפטוף חזק"],
+    56: ["🌧️", "טפטוף קפוא"], 57: ["🌧️", "טפטוף קפוא"],
+    61: ["🌦️", "גשם קל"], 63: ["🌧️", "גשם"], 65: ["🌧️", "גשם חזק"],
+    66: ["🌧️", "גשם קפוא"], 67: ["🌧️", "גשם קפוא"],
+    71: ["🌨️", "שלג קל"], 73: ["🌨️", "שלג"], 75: ["❄️", "שלג כבד"], 77: ["🌨️", "גרגרי שלג"],
+    80: ["🌦️", "ממטרים קלים"], 81: ["🌧️", "ממטרים"], 82: ["⛈️", "ממטרים חזקים"],
+    85: ["🌨️", "ממטרי שלג"], 86: ["❄️", "ממטרי שלג"],
+    95: ["⛈️", "סופת רעמים"], 96: ["⛈️", "סופת רעמים וברד"], 99: ["⛈️", "סופת רעמים וברד"]
+  };
+  function wxIcon(code, isDay) { var w = WX[code] || ["❔", ""]; return (isDay === 0 && w[2]) ? w[2] : w[0]; }
+  function wxDesc(code) { return (WX[code] || ["", "לא ידוע"])[1]; }
+
+  /* עומס חום לפי מדד אי-הנוחות (כמו בשירות המטאורולוגי) */
+  function discomfort(t, rh) { return t - 0.55 * (1 - 0.01 * rh) * (t - 14.5); }
+  function heatLevel(di) {
+    if (di >= 28) return { lvl: 3, txt: "עומס חום כבד 🥵" };
+    if (di >= 24) return { lvl: 2, txt: "עומס חום בינוני 😓" };
+    if (di >= 22) return { lvl: 1, txt: "עומס חום קל 😅" };
+    return { lvl: 0, txt: "נוח 😊" };
+  }
+  function uvText(uv) {
+    if (uv >= 8) return "קרינה גבוהה מאוד";
+    if (uv >= 6) return "קרינה גבוהה";
+    if (uv >= 3) return "קרינה בינונית";
+    return "קרינה נמוכה";
+  }
+
+  function fetchWeather() {
+    var c = state.city || DEFAULT_CITY;
+    $("cityName").textContent = "📍 " + c.name;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon +
+      "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,is_day" +
+      "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,is_day,uv_index" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,wind_speed_10m_max" +
+      "&timezone=auto&forecast_days=7";
+    getJSON(url, function (data) {
+      state.weather = data;
+      save("lastWeather", data);
+      renderWeather();
+    }, function () {
+      if (!state.weather) {
+        var cached = load("lastWeather", null);
+        if (cached) { state.weather = cached; renderWeather(); }
+        else $("nowDesc").textContent = "אין חיבור לאינטרנט 😕";
+      }
+    });
+  }
+
+  /* הלחות הממוצעת בשעות החמות של היום – בשביל עומס חום יומי */
+  function dailyMaxDI(data, dateStr) {
+    var h = data.hourly, best = 0;
+    for (var i = 0; i < h.time.length; i++) {
+      if (h.time[i].indexOf(dateStr) === 0) {
+        var di = discomfort(h.temperature_2m[i], h.relative_humidity_2m[i]);
+        if (di > best) best = di;
+      }
+    }
+    return best;
+  }
+
+  function renderWeather() {
+    var data = state.weather; if (!data) return;
+    var cur = data.current, d = data.daily, h = data.hourly;
+
+    $("nowIcon").textContent = wxIcon(cur.weather_code, cur.is_day);
+    $("nowTemp").textContent = Math.round(cur.temperature_2m) + "°";
+    $("nowDesc").textContent = wxDesc(cur.weather_code) + " · מרגיש כמו " + Math.round(cur.apparent_temperature) + "°";
+
+    var todayDI = dailyMaxDI(data, d.time[0]);
+    var heat = heatLevel(todayDI);
+    var rainToday = d.precipitation_probability_max[0] || 0;
+    var chips = "";
+    chips += '<span class="badge ' + (d.temperature_2m_max[0] < 14 ? "cold" : "heat-" + heat.lvl) + '">' +
+      (d.temperature_2m_max[0] < 14 ? "קר היום 🥶" : heat.txt) + "</span>";
+    chips += '<span class="chip">🌡️ היום ' + Math.round(d.temperature_2m_min[0]) + "°–" + Math.round(d.temperature_2m_max[0]) + "°</span>";
+    chips += '<span class="chip">☔ סיכוי לגשם ' + rainToday + "%</span>";
+    chips += '<span class="chip">💧 לחות ' + Math.round(cur.relative_humidity_2m) + "%</span>";
+    chips += '<span class="chip">💨 רוח ' + Math.round(cur.wind_speed_10m) + ' קמ"ש</span>';
+    chips += '<span class="chip">😎 UV ' + Math.round(d.uv_index_max[0]) + " · " + uvText(d.uv_index_max[0]) + "</span>";
+    $("nowChips").innerHTML = chips;
+
+    /* טיפים לבנות */
+    var tips = [];
+    var now = new Date(), afterSchool = now.getHours() >= 15;
+    var idx = afterSchool ? 1 : 0, when = afterSchool ? "מחר" : "היום";
+    var rain = d.precipitation_probability_max[idx] || 0;
+    var tmax = d.temperature_2m_max[idx], tmin = d.temperature_2m_min[idx];
+    var hl = heatLevel(dailyMaxDI(data, d.time[idx]));
+    if (rain >= 60) tips.push("☂️ " + when + " כנראה יירד גשם – קחו מעיל גשם ומטרייה!");
+    else if (rain >= 30) tips.push("🌂 " + when + " אולי יירד גשם – כדאי לקחת מעיל.");
+    if (tmin < 12) tips.push("🧥 " + when + " קר בבוקר – מעיל חם!");
+    else if (tmin < 17) tips.push("🧶 " + when + " קריר – קחו סווצ'ר.");
+    if (hl.lvl >= 2) tips.push("💧 " + when + " " + hl.txt.replace(/ .$/, "") + " – בקבוק מים גדול וכובע!");
+    else if (tmax >= 28) tips.push("🧢 " + when + " חם – כובע ומים.");
+    if (d.uv_index_max[idx] >= 7 && tmax >= 22) tips.push("🧴 קרינה חזקה – מריחת קרם הגנה.");
+    if (!tips.length) tips.push("👍 " + when + " מזג אוויר נעים – יום כיף!");
+    var th = "";
+    for (var t = 0; t < tips.length && t < 3; t++) th += '<div class="tip">' + tips[t] + "</div>";
+    $("tips").innerHTML = th;
+
+    /* שעה-שעה: מהשעה הנוכחית ו-12 שעות קדימה */
+    var nowKey = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "T" + pad(now.getHours());
+    var start = 0;
+    for (var i = 0; i < h.time.length; i++) { if (h.time[i].indexOf(nowKey) === 0) { start = i; break; } }
+    var hh = "";
+    for (var k = start; k < start + 13 && k < h.time.length; k++) {
+      var p = h.precipitation_probability[k];
+      hh += '<div class="hour' + (k === start ? " now" : "") + '">' +
+        '<div class="t">' + (k === start ? "עכשיו" : h.time[k].substr(11, 5)) + "</div>" +
+        '<div class="i">' + wxIcon(h.weather_code[k], h.is_day[k]) + "</div>" +
+        '<div class="d">' + Math.round(h.temperature_2m[k]) + "°</div>" +
+        '<div class="r">☔ ' + (p == null ? "-" : p) + "%</div></div>";
+    }
+    $("hourly").innerHTML = hh;
+
+    /* שבוע */
+    var wh = "";
+    for (var j = 0; j < d.time.length; j++) {
+      var dt = new Date(d.time[j] + "T12:00:00");
+      var dHeat = heatLevel(dailyMaxDI(data, d.time[j]));
+      var name = j === 0 ? "היום" : (j === 1 ? "מחר" : DAYS[dt.getDay()]);
+      var badge = d.temperature_2m_max[j] < 14 ? '<span class="hb cold">קר</span>'
+        : (dHeat.lvl > 0 ? '<span class="hb heat-' + dHeat.lvl + '">' + ["", "חם קל", "חם", "חם מאוד"][dHeat.lvl] + "</span>" : "");
+      wh += '<div class="day' + (j === 0 ? " today" : "") + '">' +
+        '<div class="n">' + name + "</div>" +
+        '<div class="i">' + wxIcon(d.weather_code[j], 1) + "</div>" +
+        '<div class="mx">' + Math.round(d.temperature_2m_max[j]) + "°</div>" +
+        '<div class="mn">' + Math.round(d.temperature_2m_min[j]) + "°</div>" +
+        '<div class="r">☔ ' + (d.precipitation_probability_max[j] || 0) + "%</div>" + badge + "</div>";
+    }
+    $("week").innerHTML = wh;
+  }
+
+  /* ================= מערכת שעות ================= */
+  function lessonTimes(lesson) {
+    var a = SCHOOL.bells[lesson.h[0]], b = SCHOOL.bells[lesson.h[lesson.h.length - 1]];
+    return a && b ? [a[0], b[1]] : null;
+  }
+  function dayEnd(dayIdx) {
+    var ls = SCHOOL.days[dayIdx]; if (!ls || !ls.length) return 0;
+    var t = lessonTimes(ls[ls.length - 1]); return t ? toMin(t[1]) : 14 * 60;
+  }
+  /* איזה יום להראות: היום עד שעה אחרי סוף הלימודים, אחר כך היום הבא */
+  function whichDay() {
+    var now = new Date(), wd = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
+    if (wd <= 5 && SCHOOL.days[wd] && mins < dayEnd(wd) + 60) return { idx: wd, label: "היום", today: true };
+    for (var n = 1; n <= 7; n++) {
+      var d = (wd + n) % 7;
+      if (d <= 5 && SCHOOL.days[d] && SCHOOL.days[d].length) return { idx: d, label: n === 1 ? "מחר" : "ביום " + DAYS[d], today: false };
+    }
+    return { idx: 0, label: "", today: false };
+  }
+  function groupHtml(g) { var G = SCHOOL.groups[g]; return G ? G.icon + " " + G.name : ""; }
+  function colorDot(c) {
+    var C = SCHOOL.colors[c]; if (!C) return "";
+    return ' <span class="color-dot" style="background:' + C.hex + '"></span> ' + C.name;
+  }
+  function dimFor(g) { return state.group !== "all" && g && g !== state.group; }
+
+  function renderSchedule() {
+    var w = whichDay(), lessons = SCHOOL.days[w.idx] || [];
+    var now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+    $("schedTitle").textContent = "📚 המערכת של " + w.label + (w.today ? "" : "");
+    var first = lessons.length ? lessonTimes(lessons[0]) : null, last = lessons.length ? lessonTimes(lessons[lessons.length - 1]) : null;
+    $("schedSub").textContent = "יום " + DAYS[w.idx] + " · " + SCHOOL.className +
+      (first && last ? " · " + first[0] + "–" + last[1] : "");
+
+    if (!lessons.length) { $("schedList").innerHTML = '<div class="no-school">אין לימודים 🎉</div>'; return; }
+    var html = "";
+    for (var i = 0; i < lessons.length; i++) {
+      var L = lessons[i], tm = lessonTimes(L), cls = "lesson";
+      if (w.today && tm) {
+        if (mins >= toMin(tm[0]) && mins < toMin(tm[1])) cls += " current";
+        else if (mins >= toMin(tm[1])) cls += " past";
+      }
+      var num = L.h.length > 1 ? L.h[0] + "-" + L.h[L.h.length - 1] : L.h[0];
+      var body = "", ico;
+      if (L.split) {
+        ico = "🔀";
+        for (var s = 0; s < L.split.length; s++) {
+          var S = L.split[s];
+          body += '<div class="split-line' + (dimFor(S.g) ? " dim" : "") + '">' + groupHtml(S.g) + " – " +
+            (SUBJECT_ICONS[S.subj] || "") + " " + esc(S.subj) + (S.t ? ' <span class="meta">(' + esc(S.t) + ")</span>" : "") + "</div>";
+        }
+      } else {
+        ico = SUBJECT_ICONS[L.subj] || "📘";
+        body = '<div class="subj"' + (dimFor(L.g) ? ' style="opacity:.45"' : "") + ">" +
+          (L.g ? groupHtml(L.g) + " – " : "") + esc(L.subj) + "</div>";
+        var meta = [];
+        if (L.t) meta.push("👩‍🏫 " + esc(L.t));
+        if (L.note) meta.push(esc(L.note));
+        if (meta.length || L.color) body += '<div class="meta">' + meta.join(" · ") + (L.color ? colorDot(L.color) : "") + "</div>";
+      }
+      html += '<div class="' + cls + '"><div class="num">' + num + '</div><div class="ico">' + ico + '</div>' +
+        '<div class="body">' + body + "</div>" +
+        (tm ? '<div class="time">' + tm[0] + "<br>" + tm[1] + "</div>" : "") + "</div>";
+    }
+    $("schedList").innerHTML = html;
+
+    var btns = $("groupSwitch").getElementsByTagName("button");
+    for (var b = 0; b < btns.length; b++) btns[b].className = btns[b].getAttribute("data-g") === state.group ? "on" : "";
+  }
+
+  function renderWeekTable() {
+    $("weekClass").textContent = SCHOOL.className;
+    var today = new Date().getDay();
+    var html = '<table class="wtable"><tr><th class="hnum">שעה</th>';
+    for (var d = 0; d < 6; d++) html += "<th" + (d === today ? ' class="today"' : "") + ">" + DAYS[d] + "</th>";
+    html += "</tr>";
+    var skip = {};
+    for (var h = 1; h <= 6; h++) {
+      html += '<tr><th class="hnum">' + h + "</th>";
+      for (var dd = 0; dd < 6; dd++) {
+        if (skip[dd + "_" + h]) continue;
+        var L = null, ls = SCHOOL.days[dd] || [];
+        for (var i = 0; i < ls.length; i++) if (ls[i].h[0] === h) L = ls[i];
+        var tcls = dd === today ? " today" : "";
+        if (!L) { html += '<td class="empty"></td>'; continue; }
+        for (var k = 1; k < L.h.length; k++) skip[dd + "_" + L.h[k]] = true;
+        var inner = "";
+        if (L.split) {
+          for (var s = 0; s < L.split.length; s++) {
+            var S = L.split[s];
+            inner += '<span class="wsplit"' + (dimFor(S.g) ? ' style="opacity:.4"' : "") + ">" + groupHtml(S.g) + ' <span class="ws">' + esc(S.subj) + "</span></span>";
+          }
+        } else {
+          inner = '<div class="ws">' + (L.g ? groupHtml(L.g) + " " : "") + (SUBJECT_ICONS[L.subj] || "") + " " + esc(L.subj) + "</div>" +
+            (L.t ? '<div class="wt">' + esc(L.t) + "</div>" : "") + (L.color ? colorDot(L.color) : "");
+        }
+        html += '<td class="' + tcls + '" rowspan="' + L.h.length + '">' + inner + "</td>";
+      }
+      html += "</tr>";
+    }
+    html += "</table>";
+    $("weekTable").innerHTML = html;
+    var lg = "";
+    for (var c in SCHOOL.colors) if (SCHOOL.colors.hasOwnProperty(c)) lg += "<span>" + colorDot(c) + "</span>";
+    $("weekLegend").innerHTML = lg;
+  }
+
+  /* ================= הגדרות ================= */
+  function openModal(id) { $(id).className = "modal open"; }
+  function closeModal(id) { $(id).className = "modal"; }
+
+  function setCity(c) {
+    state.city = c; save("city", c);
+    $("cityResults").innerHTML = "";
+    fetchWeather();
+  }
+  function searchCity() {
+    var q = $("citySearch").value.replace(/^\s+|\s+$/g, ""); if (!q) return;
+    $("cityResults").innerHTML = "מחפש...";
+    getJSON("https://geocoding-api.open-meteo.com/v1/search?count=6&language=he&name=" + encodeURIComponent(q), function (r) {
+      var res = r.results || [];
+      if (!res.length) { $("cityResults").innerHTML = "לא נמצא 🙁"; return; }
+      var box = $("cityResults"); box.innerHTML = "";
+      for (var i = 0; i < res.length; i++) (function (it) {
+        var b = document.createElement("button");
+        b.textContent = it.name + (it.admin1 ? ", " + it.admin1 : "") + (it.country ? " (" + it.country + ")" : "");
+        b.onclick = function () { setCity({ name: it.name, lat: it.latitude, lon: it.longitude }); closeModal("settingsModal"); };
+        box.appendChild(b);
+      })(res[i]);
+    }, function () { $("cityResults").innerHTML = "שגיאה בחיפוש"; });
+  }
+  function useGeo(silent) {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var lat = Math.round(p.coords.latitude * 1000) / 1000, lon = Math.round(p.coords.longitude * 1000) / 1000;
+      setCity({ name: "המיקום שלנו", lat: lat, lon: lon });
+      if (!silent) closeModal("settingsModal");
+    }, function () { if (!silent) $("cityResults").textContent = "אין הרשאת מיקום – חפשו עיר בשם"; }, { timeout: 15000 });
+  }
+
+  function bind() {
+    $("btnSettings").onclick = function () { openModal("settingsModal"); };
+    $("btnWeek").onclick = function () { renderWeekTable(); openModal("weekModal"); };
+    var closers = document.querySelectorAll("[data-close]");
+    for (var i = 0; i < closers.length; i++) closers[i].onclick = function () { closeModal(this.getAttribute("data-close")); };
+    var modals = document.querySelectorAll(".modal");
+    for (var m = 0; m < modals.length; m++) modals[m].onclick = function (e) { if (e.target === this) closeModal(this.id); };
+
+    $("btnCitySearch").onclick = searchCity;
+    $("citySearch").onkeydown = function (e) { if (e.keyCode === 13) searchCity(); };
+    $("btnGeo").onclick = function () { useGeo(false); };
+
+    $("photoInterval").value = String(state.photoInterval);
+    $("photoInterval").onchange = function () { state.photoInterval = +this.value; save("photoInterval", state.photoInterval); restartPhotos(); };
+    $("nightMode").value = state.nightMode;
+    $("nightMode").onchange = function () { state.nightMode = this.value; save("nightMode", state.nightMode); tickClock(); };
+
+    $("photoUpload").onchange = function () {
+      var files = this.files, left = files.length, input = this;
+      if (!left) return;
+      $("localCount").textContent = "מוסיף תמונות...";
+      for (var f = 0; f < files.length; f++) resizeFile(files[f], function (url) {
+        var finish = function () { if (--left === 0) { input.value = ""; buildPhotoList(restartPhotos); } };
+        if (url) localPhotos.add(url, finish); else finish();
+      });
+    };
+    $("btnClearPhotos").onclick = function () {
+      if (confirm("למחוק את התמונות שהוספתם מהטאבלט?")) localPhotos.clear(function () { buildPhotoList(restartPhotos); });
+    };
+
+    var gb = $("groupSwitch").getElementsByTagName("button");
+    for (var b = 0; b < gb.length; b++) gb[b].onclick = function () {
+      state.group = this.getAttribute("data-g"); save("group", state.group); renderSchedule();
+    };
+
+    $("btnFull").onclick = function () {
+      var el = document.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+      var exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+      var isFull = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
+      if (isFull) { if (exit) exit.call(document); } else if (req) req.call(el);
+    };
+  }
+
+  /* ================= הפעלה ================= */
+  bind();
+  tickClock();
+  setInterval(tickClock, 10 * 1000);
+  renderSchedule();
+  setInterval(renderSchedule, 60 * 1000);
+  buildPhotoList(restartPhotos);
+
+  if (!state.city) { useGeo(true); }
+  fetchWeather();
+  setInterval(fetchWeather, 15 * 60 * 1000);
+  setInterval(renderWeather, 5 * 60 * 1000);
+
+  /* רענון מלא פעם ביום (ב-3 בלילה) כדי לקבל עדכונים */
+  setInterval(function () { var d = new Date(); if (d.getHours() === 3 && d.getMinutes() < 2) location.reload(); }, 60 * 1000);
+})();
