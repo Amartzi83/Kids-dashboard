@@ -240,3 +240,25 @@ button { font-family: inherit; cursor: pointer; }
 .week-card { padding: 1vh 1.2vw; }
 .week-card .card-title { font-size: 2.1vh; margin-bottom: .6vh; }
 .col.weather-col { -webkit-justify-content: flex-start; justify-content: flex-start; }
+
+/* תחזית שבועית קומפקטית */
+.week-card { padding: .7vh .8vw; }
+.week .day { padding: .4vh .2vw; border-radius: 12px; }
+.week .day .n { font-size: 1.8vh; font-weight: 700; }
+.week .day .hb { font-size: 1.4vh; padding: 0 .4vw; margin: 0; vertical-align: middle; }
+.week .day .l2 { white-space: nowrap; }
+.week .day .l2 span { display: inline-block; vertical-align: middle; margin: 0 .2vw; }
+.week .day .i { font-size: 2.6vh; margin: 0 .2vw; }
+.week .day .mx { font-size: 2.1vh; font-weight: 800; }
+.week .day .mn { font-size: 1.7vh; opacity: .8; }
+.week .day .r { font-size: 1.6vh; color: #9fd8ff; margin: 0 .2vw; }
+
+/* השיעורים ממלאים את כל הגובה של הכרטיס */
+#schedList { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+#schedList .lesson { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 6.5vh; max-height: 13vh; }
+#schedList .lesson .subj { font-size: 3.4vh; }
+#schedList .lesson .split-line { font-size: 2.8vh; }
+#schedList .lesson .meta { font-size: 2vh; }
+#schedList .lesson .ico { font-size: 4.2vh; }
+#schedList .lesson .num { width: 6vh; height: 6vh; min-width: 6vh; line-height: 6vh; font-size: 2.6vh; }
+#schedList .lesson .time { font-size: 2vh; }

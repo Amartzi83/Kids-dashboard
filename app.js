@@ -271,11 +271,12 @@
       var badge = d.temperature_2m_max[j] < 14 ? '<span class="hb cold">קר</span>'
         : (dHeat.lvl > 0 ? '<span class="hb heat-' + dHeat.lvl + '">' + ["", "חם קל", "חם", "חם מאוד"][dHeat.lvl] + "</span>" : "");
       wh += '<div class="day' + (j === 0 ? " today" : "") + '">' +
-        '<div class="n">' + name + "</div>" +
-        '<div class="i">' + wxIcon(d.weather_code[j], 1) + "</div>" +
-        '<div class="mx">' + Math.round(d.temperature_2m_max[j]) + "°</div>" +
-        '<div class="mn">' + Math.round(d.temperature_2m_min[j]) + "°</div>" +
-        '<div class="r">☔ ' + (d.precipitation_probability_max[j] || 0) + "%</div>" + badge + "</div>";
+        '<div class="n">' + name + " " + badge + "</div>" +
+        '<div class="l2"><span class="i">' + wxIcon(d.weather_code[j], 1) + "</span>" +
+        '<span class="mx">' + Math.round(d.temperature_2m_max[j]) + "°</span>" +
+        '<span class="mn">' + Math.round(d.temperature_2m_min[j]) + "°</span>" +
+        ((d.precipitation_probability_max[j] || 0) >= 20 ? '<span class="r">☔' + d.precipitation_probability_max[j] + "%</span>" : "") +
+        "</div></div>";
     }
     $("week").innerHTML = wh;
   }
