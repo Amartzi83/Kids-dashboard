@@ -7,6 +7,16 @@
   var DEFAULT_CITY = { name: "ראש העין", lat: 32.0956, lon: 34.9566 };
 
   function $(id) { return document.getElementById(id); }
+
+  /* מריץ פעולה בשעות קבועות ביום (למשל ["05:00","12:00"]). בודק כל 30 שניות, כך שגם אם הטאבלט "נרדם" לרגע זה עדיין קורה */
+  window.atTimes = function (times, fn) {
+    var done = {};
+    setInterval(function () {
+      var d = new Date(), hm = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+      var key = d.toDateString() + " " + hm;
+      for (var i = 0; i < times.length; i++) if (times[i] === hm && !done[key]) { done[key] = true; fn(); }
+    }, 30 * 1000);
+  };
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function load(key, def) {
     try { var v = localStorage.getItem("kd_" + key); return v ? JSON.parse(v) : def; } catch (e) { return def; }
@@ -474,8 +484,8 @@
   buildPhotoList(restartPhotos);
 
   fetchWeather();
-  setInterval(fetchWeather, 15 * 60 * 1000);
-  setInterval(renderWeather, 5 * 60 * 1000);
+  /* עדכון מזג אוויר: בהפעלה, ואחר כך כל יום ב-05:00 וב-12:00 */
+  window.atTimes(["05:00", "12:00"], fetchWeather);
 
   /* בדיקת עדכונים: כל 3 דקות בודק אם יש גרסה חדשה ב-GitHub, ואם כן – טוען מחדש */
   var myVersion = null;
@@ -493,6 +503,4 @@
   checkVersion();
   setInterval(checkVersion, 3 * 60 * 1000);
 
-  /* רענון מלא פעם ביום (ב-3 בלילה) כדי לקבל עדכונים */
-  setInterval(function () { var d = new Date(); if (d.getHours() === 3 && d.getMinutes() < 2) location.reload(); }, 60 * 1000);
 })();

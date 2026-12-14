@@ -13,7 +13,6 @@
   var MEMBERS = {
     "אבא": "#3b82f6", "אמא": "#ec4899", "גפן": "#10b981", "שקד": "#f59e0b"
   };
-  var REFRESH_MIN = 10;
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -122,6 +121,7 @@
 
   render();
   load();
-  setInterval(load, REFRESH_MIN * 60 * 1000);
+  /* עדכון היומן: בהפעלה, ואחר כך כל לילה ב-00:00 */
+  window.atTimes(["00:00"], load);
   setInterval(render, 60 * 1000);
 })();
