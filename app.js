@@ -183,8 +183,8 @@
     $("cityName").textContent = "📍 " + c.name;
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon +
       "" +
-      "&hourly=temperature_2m,relative_humidity_2m" +
-      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+      "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,is_day" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,apparent_temperature_max,uv_index_max,wind_speed_10m_max,sunrise,sunset" +
       "&timezone=auto&forecast_days=7";
     getJSON(url, function (data) {
       state.weather = data;
@@ -223,7 +223,7 @@
       var name = j === 0 ? "היום" : (j === 1 ? "מחר" : DAYS[dt.getDay()]);
       var badge = d.temperature_2m_max[j] < 14 ? '<span class="hb cold">קר</span>'
         : (dHeat.lvl > 0 ? '<span class="hb heat-' + dHeat.lvl + '">' + ["", "חם קל", "חם", "חם מאוד"][dHeat.lvl] + "</span>" : "");
-      wh += '<div class="day' + (j === 0 ? " today" : "") + '">' +
+      wh += '<div class="day' + (j === 0 ? " today" : "") + '" data-day="' + j + '">' +
         '<div class="n">' + name + " " + badge + "</div>" +
         '<div class="l2"><span class="i">' + wxIcon(d.weather_code[j], 1) + "</span>" +
         '<span class="mx">' + Math.round(d.temperature_2m_max[j]) + "°</span>" +
@@ -232,6 +232,49 @@
         "</div></div>";
     }
     $("week").innerHTML = wh;
+    var cells = $("week").getElementsByTagName("div");
+    for (var c = 0; c < cells.length; c++) if (cells[c].getAttribute("data-day") !== null) cells[c].onclick = function () {
+      toggleDay(+this.getAttribute("data-day"));
+    };
+  }
+
+  /* ===== חלון פרטי יום (לחיצה פותחת, לחיצה נוספת סוגרת) ===== */
+  var openDay = -1;
+  function num(v, digits) { return v == null ? "-" : (digits ? Math.round(v * 10) / 10 : Math.round(v)); }
+  function toggleDay(j) {
+    if (openDay === j || j < 0) { openDay = -1; closeModal("dayModal"); return; }
+    var data = state.weather; if (!data) return;
+    openDay = j;
+    var d = data.daily, h = data.hourly, date = d.time[j];
+    var dt = new Date(date + "T12:00:00");
+    var heat = heatLevel(dailyMaxDI(data, date));
+    var cold = d.temperature_2m_max[j] < 14;
+    var html = '<div class="dd-head"><span class="dd-icon">' + wxIcon(d.weather_code[j], 1) + "</span><div>" +
+      '<div class="dd-name">' + (j === 0 ? "היום, " : j === 1 ? "מחר, " : "") + "יום " + DAYS[dt.getDay()] + " " + dt.getDate() + "/" + (dt.getMonth() + 1) + "</div>" +
+      '<div class="dd-desc">' + wxDesc(d.weather_code[j]) + "</div></div></div>";
+    html += '<div class="dd-grid">' +
+      '<div>🌡️ <b dir="ltr">' + num(d.temperature_2m_min[j]) + "°–" + num(d.temperature_2m_max[j]) + "°</b><span>טמפרטורה</span></div>" +
+      '<div>🤔 <b>' + num(d.apparent_temperature_max[j]) + "°</b><span>מרגיש כמו (שיא)</span></div>" +
+      '<div>☔ <b>' + num(d.precipitation_probability_max[j]) + "%</b><span>סיכוי לגשם</span></div>" +
+      '<div>💧 <b>' + num(d.precipitation_sum[j], 1) + ' מ"מ</b><span>כמות גשם</span></div>' +
+      '<div>💨 <b>' + num(d.wind_speed_10m_max[j]) + ' קמ"ש</b><span>רוח</span></div>' +
+      '<div>😎 <b>' + num(d.uv_index_max[j]) + "</b><span>" + uvText(d.uv_index_max[j] || 0) + "</span></div>" +
+      '<div>🌅 <b>' + (d.sunrise ? d.sunrise[j].substr(11, 5) : "-") + "</b><span>זריחה</span></div>" +
+      '<div>🌇 <b>' + (d.sunset ? d.sunset[j].substr(11, 5) : "-") + "</b><span>שקיעה</span></div>" +
+      "</div>";
+    html += '<div class="dd-badge"><span class="badge ' + (cold ? "cold" : "heat-" + heat.lvl) + '">' + (cold ? "קר 🥶" : heat.txt) + "</span></div>";
+    var hh = "";
+    for (var i = 0; i < h.time.length; i++) {
+      if (h.time[i].indexOf(date) !== 0) continue;
+      var hr = +h.time[i].substr(11, 2);
+      if (hr < 6 || hr > 21 || hr % 3 !== 0) continue;
+      hh += '<div class="dd-hour"><div>' + h.time[i].substr(11, 5) + '</div><div class="i">' + wxIcon(h.weather_code[i], h.is_day[i]) +
+        '</div><div class="t">' + num(h.temperature_2m[i]) + '°</div><div class="r">☔' + num(h.precipitation_probability[i]) + "%</div></div>";
+    }
+    if (hh) html += '<div class="dd-hours">' + hh + "</div>";
+    html += '<div class="dd-close">לחיצה בכל מקום סוגרת</div>';
+    $("dayBox").innerHTML = html;
+    openModal("dayModal");
   }
 
   /* ================= מערכת שעות ================= */
@@ -383,6 +426,8 @@
     for (var i = 0; i < closers.length; i++) closers[i].onclick = function () { closeModal(this.getAttribute("data-close")); };
     var modals = document.querySelectorAll(".modal");
     for (var m = 0; m < modals.length; m++) modals[m].onclick = function (e) { if (e.target === this) closeModal(this.id); };
+
+    $("dayModal").onclick = function () { toggleDay(-1); };
 
     $("btnCitySearch").onclick = searchCity;
     $("citySearch").onkeydown = function (e) { if (e.keyCode === 13) searchCity(); };
