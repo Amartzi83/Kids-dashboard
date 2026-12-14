@@ -4,7 +4,7 @@
 
   var DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
   var MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
-  var DEFAULT_CITY = { name: "תל אביב", lat: 32.0853, lon: 34.7818 };
+  var DEFAULT_CITY = { name: "ראש העין", lat: 32.0956, lon: 34.9566 };
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -27,7 +27,7 @@
   function toMin(hhmm) { var p = hhmm.split(":"); return (+p[0]) * 60 + (+p[1]); }
 
   var state = {
-    city: load("city", null),
+    city: load("city2", null),
     group: load("group", "all"),
     photoInterval: load("photoInterval", 30),
     nightMode: load("nightMode", "auto"),
@@ -217,7 +217,7 @@
 
     $("nowIcon").textContent = wxIcon(cur.weather_code, cur.is_day);
     $("nowTemp").textContent = Math.round(cur.temperature_2m) + "°";
-    $("nowDesc").textContent = wxDesc(cur.weather_code) + " · מרגיש כמו " + Math.round(cur.apparent_temperature) + "°";
+    $("nowDesc").textContent = wxDesc(cur.weather_code);
 
     var todayDI = dailyMaxDI(data, d.time[0]);
     var heat = heatLevel(todayDI);
@@ -227,9 +227,6 @@
       (d.temperature_2m_max[0] < 14 ? "קר היום 🥶" : heat.txt) + "</span>";
     chips += '<span class="chip">🌡️ היום ' + Math.round(d.temperature_2m_min[0]) + "°–" + Math.round(d.temperature_2m_max[0]) + "°</span>";
     chips += '<span class="chip">☔ סיכוי לגשם ' + rainToday + "%</span>";
-    chips += '<span class="chip">💧 לחות ' + Math.round(cur.relative_humidity_2m) + "%</span>";
-    chips += '<span class="chip">💨 רוח ' + Math.round(cur.wind_speed_10m) + ' קמ"ש</span>';
-    chips += '<span class="chip">😎 UV ' + Math.round(d.uv_index_max[0]) + " · " + uvText(d.uv_index_max[0]) + "</span>";
     $("nowChips").innerHTML = chips;
 
     /* טיפים לבנות */
@@ -245,10 +242,9 @@
     else if (tmin < 17) tips.push("🧶 " + when + " קריר – קחו סווצ'ר.");
     if (hl.lvl >= 2) tips.push("💧 " + when + " " + hl.txt.replace(/ .$/, "") + " – בקבוק מים גדול וכובע!");
     else if (tmax >= 28) tips.push("🧢 " + when + " חם – כובע ומים.");
-    if (d.uv_index_max[idx] >= 7 && tmax >= 22) tips.push("🧴 קרינה חזקה – מריחת קרם הגנה.");
     if (!tips.length) tips.push("👍 " + when + " מזג אוויר נעים – יום כיף!");
     var th = "";
-    for (var t = 0; t < tips.length && t < 3; t++) th += '<div class="tip">' + tips[t] + "</div>";
+    for (var t = 0; t < tips.length && t < 2; t++) th += '<div class="tip">' + tips[t] + "</div>";
     $("tips").innerHTML = th;
 
     /* שעה-שעה: מהשעה הנוכחית ו-12 שעות קדימה */
@@ -256,7 +252,7 @@
     var start = 0;
     for (var i = 0; i < h.time.length; i++) { if (h.time[i].indexOf(nowKey) === 0) { start = i; break; } }
     var hh = "";
-    for (var k = start; k < start + 13 && k < h.time.length; k++) {
+    for (var k = start; k < start + 7 && k < h.time.length; k++) {
       var p = h.precipitation_probability[k];
       hh += '<div class="hour' + (k === start ? " now" : "") + '">' +
         '<div class="t">' + (k === start ? "עכשיו" : h.time[k].substr(11, 5)) + "</div>" +
@@ -396,7 +392,7 @@
   function closeModal(id) { $(id).className = "modal"; }
 
   function setCity(c) {
-    state.city = c; save("city", c);
+    state.city = c; save("city2", c);
     $("cityResults").innerHTML = "";
     fetchWeather();
   }
@@ -476,7 +472,6 @@
   setInterval(renderSchedule, 60 * 1000);
   buildPhotoList(restartPhotos);
 
-  if (!state.city) { useGeo(true); }
   fetchWeather();
   setInterval(fetchWeather, 15 * 60 * 1000);
   setInterval(renderWeather, 5 * 60 * 1000);
