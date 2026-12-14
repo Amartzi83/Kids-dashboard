@@ -182,9 +182,9 @@
     var c = state.city || DEFAULT_CITY;
     $("cityName").textContent = "📍 " + c.name;
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon +
-      "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,is_day" +
-      "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,is_day,uv_index" +
-      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,wind_speed_10m_max" +
+      "" +
+      "&hourly=temperature_2m,relative_humidity_2m" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
       "&timezone=auto&forecast_days=7";
     getJSON(url, function (data) {
       state.weather = data;
@@ -194,7 +194,7 @@
       if (!state.weather) {
         var cached = load("lastWeather", null);
         if (cached) { state.weather = cached; renderWeather(); }
-        else $("nowDesc").textContent = "אין חיבור לאינטרנט 😕";
+        else $("week").innerHTML = '<div class="no-school">אין חיבור לאינטרנט 😕</div>';
       }
     });
   }
@@ -213,54 +213,7 @@
 
   function renderWeather() {
     var data = state.weather; if (!data) return;
-    var cur = data.current, d = data.daily, h = data.hourly;
-
-    $("nowIcon").textContent = wxIcon(cur.weather_code, cur.is_day);
-    $("nowTemp").textContent = Math.round(cur.temperature_2m) + "°";
-    $("nowDesc").textContent = wxDesc(cur.weather_code);
-
-    var todayDI = dailyMaxDI(data, d.time[0]);
-    var heat = heatLevel(todayDI);
-    var rainToday = d.precipitation_probability_max[0] || 0;
-    var chips = "";
-    chips += '<span class="badge ' + (d.temperature_2m_max[0] < 14 ? "cold" : "heat-" + heat.lvl) + '">' +
-      (d.temperature_2m_max[0] < 14 ? "קר היום 🥶" : heat.txt) + "</span>";
-    chips += '<span class="chip">🌡️ היום ' + Math.round(d.temperature_2m_min[0]) + "°–" + Math.round(d.temperature_2m_max[0]) + "°</span>";
-    chips += '<span class="chip">☔ סיכוי לגשם ' + rainToday + "%</span>";
-    $("nowChips").innerHTML = chips;
-
-    /* טיפים לבנות */
-    var tips = [];
-    var now = new Date(), afterSchool = now.getHours() >= 15;
-    var idx = afterSchool ? 1 : 0, when = afterSchool ? "מחר" : "היום";
-    var rain = d.precipitation_probability_max[idx] || 0;
-    var tmax = d.temperature_2m_max[idx], tmin = d.temperature_2m_min[idx];
-    var hl = heatLevel(dailyMaxDI(data, d.time[idx]));
-    if (rain >= 60) tips.push("☂️ " + when + " כנראה יירד גשם – קחו מעיל גשם ומטרייה!");
-    else if (rain >= 30) tips.push("🌂 " + when + " אולי יירד גשם – כדאי לקחת מעיל.");
-    if (tmin < 12) tips.push("🧥 " + when + " קר בבוקר – מעיל חם!");
-    else if (tmin < 17) tips.push("🧶 " + when + " קריר – קחו סווצ'ר.");
-    if (hl.lvl >= 2) tips.push("💧 " + when + " " + hl.txt.replace(/ .$/, "") + " – בקבוק מים גדול וכובע!");
-    else if (tmax >= 28) tips.push("🧢 " + when + " חם – כובע ומים.");
-    if (!tips.length) tips.push("👍 " + when + " מזג אוויר נעים – יום כיף!");
-    var th = "";
-    for (var t = 0; t < tips.length && t < 2; t++) th += '<div class="tip">' + tips[t] + "</div>";
-    $("tips").innerHTML = th;
-
-    /* שעה-שעה: מהשעה הנוכחית ו-12 שעות קדימה */
-    var nowKey = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "T" + pad(now.getHours());
-    var start = 0;
-    for (var i = 0; i < h.time.length; i++) { if (h.time[i].indexOf(nowKey) === 0) { start = i; break; } }
-    var hh = "";
-    for (var k = start; k < start + 7 && k < h.time.length; k++) {
-      var p = h.precipitation_probability[k];
-      hh += '<div class="hour' + (k === start ? " now" : "") + '">' +
-        '<div class="t">' + (k === start ? "עכשיו" : h.time[k].substr(11, 5)) + "</div>" +
-        '<div class="i">' + wxIcon(h.weather_code[k], h.is_day[k]) + "</div>" +
-        '<div class="d">' + Math.round(h.temperature_2m[k]) + "°</div>" +
-        '<div class="r">☔ ' + (p == null ? "-" : p) + "%</div></div>";
-    }
-    $("hourly").innerHTML = hh;
+    var d = data.daily;
 
     /* שבוע */
     var wh = "";
@@ -308,63 +261,28 @@
   function dimFor(g) { return state.group !== "all" && g && g !== state.group; }
 
   function renderSchedule() {
-    var w = whichDay(), lessons = SCHOOL.days[w.idx] || [];
-    var now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
-    $("schedTitle").textContent = "📚 המערכת של " + w.label + (w.today ? "" : "");
-    var first = lessons.length ? lessonTimes(lessons[0]) : null, last = lessons.length ? lessonTimes(lessons[lessons.length - 1]) : null;
-    $("schedSub").textContent = "יום " + DAYS[w.idx] + " · " + SCHOOL.className +
-      (first && last ? " · " + first[0] + "–" + last[1] : "");
-
-    if (!lessons.length) { $("schedList").innerHTML = '<div class="no-school">אין לימודים 🎉</div>'; return; }
-    var html = "";
-    for (var i = 0; i < lessons.length; i++) {
-      var L = lessons[i], tm = lessonTimes(L), cls = "lesson";
-      if (w.today && tm) {
-        if (mins >= toMin(tm[0]) && mins < toMin(tm[1])) cls += " current";
-        else if (mins >= toMin(tm[1])) cls += " past";
-      }
-      var num = L.h.length > 1 ? L.h[0] + "-" + L.h[L.h.length - 1] : L.h[0];
-      var body = "", ico;
-      if (L.split) {
-        ico = "🔀";
-        for (var s = 0; s < L.split.length; s++) {
-          var S = L.split[s];
-          body += '<div class="split-line' + (dimFor(S.g) ? " dim" : "") + '">' + groupHtml(S.g) + " – " +
-            (SUBJECT_ICONS[S.subj] || "") + " " + esc(S.subj) + (S.t ? ' <span class="meta">(' + esc(S.t) + ")</span>" : "") + "</div>";
-        }
-      } else {
-        ico = SUBJECT_ICONS[L.subj] || "📘";
-        body = '<div class="subj"' + (dimFor(L.g) ? ' style="opacity:.45"' : "") + ">" +
-          (L.g ? groupHtml(L.g) + " – " : "") + esc(L.subj) + "</div>";
-        var meta = [];
-        if (L.t) meta.push("👩‍🏫 " + esc(L.t));
-        if (L.note) meta.push(esc(L.note));
-        if (meta.length || L.color) body += '<div class="meta">' + meta.join(" · ") + (L.color ? colorDot(L.color) : "") + "</div>";
-      }
-      html += '<div class="' + cls + '"><div class="num">' + num + '</div><div class="ico">' + ico + '</div>' +
-        '<div class="body">' + body + "</div>" +
-        (tm ? '<div class="time">' + tm[0] + "<br>" + tm[1] + "</div>" : "") + "</div>";
-    }
-    $("schedList").innerHTML = html;
-
+    renderWeekTable();
     var btns = $("groupSwitch").getElementsByTagName("button");
     for (var b = 0; b < btns.length; b++) btns[b].className = btns[b].getAttribute("data-g") === state.group ? "on" : "";
   }
 
   function renderWeekTable() {
     $("weekClass").textContent = SCHOOL.className;
-    var today = new Date().getDay();
+    var nowD = new Date(), today = nowD.getDay(), mins = nowD.getHours() * 60 + nowD.getMinutes();
     var html = '<table class="wtable"><tr><th class="hnum">שעה</th>';
     for (var d = 0; d < 6; d++) html += "<th" + (d === today ? ' class="today"' : "") + ">" + DAYS[d] + "</th>";
     html += "</tr>";
     var skip = {};
     for (var h = 1; h <= 6; h++) {
-      html += '<tr><th class="hnum">' + h + "</th>";
+      var bell = SCHOOL.bells[h];
+      html += '<tr><th class="hnum">' + h + (bell ? '<div class="bt">' + bell[0] + "</div>" : "") + "</th>";
       for (var dd = 0; dd < 6; dd++) {
         if (skip[dd + "_" + h]) continue;
         var L = null, ls = SCHOOL.days[dd] || [];
         for (var i = 0; i < ls.length; i++) if (ls[i].h[0] === h) L = ls[i];
         var tcls = dd === today ? " today" : "";
+        var tm = L ? lessonTimes(L) : null;
+        if (dd === today && tm && mins >= toMin(tm[0]) && mins < toMin(tm[1])) tcls += " current";
         if (!L) { html += '<td class="empty"></td>'; continue; }
         for (var k = 1; k < L.h.length; k++) skip[dd + "_" + L.h[k]] = true;
         var inner = "";
@@ -423,7 +341,6 @@
 
   function bind() {
     $("btnSettings").onclick = function () { openModal("settingsModal"); };
-    $("btnWeek").onclick = function () { renderWeekTable(); openModal("weekModal"); };
     var closers = document.querySelectorAll("[data-close]");
     for (var i = 0; i < closers.length; i++) closers[i].onclick = function () { closeModal(this.getAttribute("data-close")); };
     var modals = document.querySelectorAll(".modal");

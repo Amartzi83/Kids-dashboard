@@ -262,3 +262,26 @@ button { font-family: inherit; cursor: pointer; }
 #schedList .lesson .ico { font-size: 4.2vh; }
 #schedList .lesson .num { width: 6vh; height: 6vh; min-width: 6vh; line-height: 6vh; font-size: 2.6vh; }
 #schedList .lesson .time { font-size: 2vh; }
+
+/* ===== פריסה: מערכת שבועית מלאה + תחזית שבועית ===== */
+#grid { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
+.week-card { grid-column: auto; }
+#cityName { font-size: 2vh; opacity: .9; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.schedule-card { overflow: hidden; }
+.schedule-card .card-title { margin-bottom: .6vh; }
+.schedule-card .legend { margin: 0; font-size: 1.8vh; }
+.schedule-card .legend span { margin-left: 1.2vw; }
+#weekTable { -webkit-flex: 1; flex: 1; min-height: 0; }
+#weekTable .wtable { height: 100%; border-spacing: 5px; }
+#weekTable .wtable th { padding: .5vh 0; font-size: 2.3vh; height: 4.5vh; }
+#weekTable .wtable th.hnum { width: 6%; font-size: 2.6vh; }
+#weekTable .wtable th.hnum .bt { font-size: 1.4vh; font-weight: 500; direction: ltr; }
+#weekTable .wtable td {
+  height: auto; background: rgba(255,255,255,.82); color: #222;
+  font-size: 1.9vh; padding: .3vh .3vw; line-height: 1.2;
+}
+#weekTable .wtable td.empty { background: transparent; }
+#weekTable .wtable td.today { background: rgba(255,233,184,.95); }
+#weekTable .wtable td.current { background: #ffd23f; box-shadow: 0 0 0 4px #ff8a00 inset; }
+#weekTable .wtable .ws { font-size: 2.2vh; }
+#weekTable .wtable .wsplit { font-size: 1.9vh; }
