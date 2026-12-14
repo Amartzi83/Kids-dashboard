@@ -55,6 +55,11 @@
     else if (h >= 17 && h < 21) g = "ערב טוב! 🌆";
     else g = "לילה טוב! 🌙";
     $("greeting").textContent = g;
+    if (window.QUOTES && QUOTES.length) {
+      var dayNum = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000) + d.getFullYear() * 366;
+      var qt = QUOTES[dayNum % QUOTES.length];
+      if ($("quote").textContent !== qt) $("quote").textContent = qt;
+    }
 
     var mins = h * 60 + d.getMinutes();
     var night = state.nightMode === "auto" && (mins >= 21 * 60 || mins < 6 * 60 + 30);
@@ -194,7 +199,7 @@
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon +
       "" +
       "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,is_day" +
-      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,apparent_temperature_max,uv_index_max,wind_speed_10m_max,sunrise,sunset" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,apparent_temperature_max" +
       "&timezone=auto&forecast_days=7";
     getJSON(url, function (data) {
       state.weather = data;
@@ -248,6 +253,21 @@
     };
   }
 
+  /* עצות לבנות לפי התחזית של יום מסוים */
+  function kidTips(data, j) {
+    var d = data.daily, tips = [];
+    var rain = d.precipitation_probability_max[j] || 0, tmax = d.temperature_2m_max[j], tmin = d.temperature_2m_min[j];
+    var hl = heatLevel(dailyMaxDI(data, d.time[j])).lvl;
+    if (rain >= 60) tips.push("☂️ כנראה יירד גשם – קחו מעיל גשם ומטרייה!");
+    else if (rain >= 30) tips.push("🌂 אולי יירד גשם – כדאי לקחת מעיל ומטרייה קטנה.");
+    if (tmin < 12) tips.push("🧥 קר בבוקר – מעיל חם, ואולי גם צעיף.");
+    else if (tmin < 17) tips.push("🧶 קריר בבוקר – קחו סווצ'ר.");
+    if (hl >= 2) tips.push("💧 חם מאוד – בקבוק מים גדול, כובע ולשתות הרבה!");
+    else if (tmax >= 28) tips.push("🧢 חם – כובע, מים וקרם הגנה.");
+    if (!tips.length) tips.push("👍 מזג אוויר נעים – אפשר להתלבש רגיל. יום כיף!");
+    return tips;
+  }
+
   /* ===== חלון פרטי יום (לחיצה פותחת, לחיצה נוספת סוגרת) ===== */
   var openDay = -1;
   function num(v, digits) { return v == null ? "-" : (digits ? Math.round(v * 10) / 10 : Math.round(v)); }
@@ -266,12 +286,10 @@
       '<div>🌡️ <b dir="ltr">' + num(d.temperature_2m_min[j]) + "°–" + num(d.temperature_2m_max[j]) + "°</b><span>טמפרטורה</span></div>" +
       '<div>🤔 <b>' + num(d.apparent_temperature_max[j]) + "°</b><span>מרגיש כמו (שיא)</span></div>" +
       '<div>☔ <b>' + num(d.precipitation_probability_max[j]) + "%</b><span>סיכוי לגשם</span></div>" +
-      '<div>💧 <b>' + num(d.precipitation_sum[j], 1) + ' מ"מ</b><span>כמות גשם</span></div>' +
-      '<div>💨 <b>' + num(d.wind_speed_10m_max[j]) + ' קמ"ש</b><span>רוח</span></div>' +
-      '<div>😎 <b>' + num(d.uv_index_max[j]) + "</b><span>" + uvText(d.uv_index_max[j] || 0) + "</span></div>" +
-      '<div>🌅 <b>' + (d.sunrise ? d.sunrise[j].substr(11, 5) : "-") + "</b><span>זריחה</span></div>" +
-      '<div>🌇 <b>' + (d.sunset ? d.sunset[j].substr(11, 5) : "-") + "</b><span>שקיעה</span></div>" +
       "</div>";
+    var tips = kidTips(data, j), tt = "";
+    for (var q = 0; q < tips.length; q++) tt += '<div class="dd-tip">' + tips[q] + "</div>";
+    html += '<div class="dd-tips">' + tt + "</div>";
     html += '<div class="dd-badge"><span class="badge ' + (cold ? "cold" : "heat-" + heat.lvl) + '">' + (cold ? "קר 🥶" : heat.txt) + "</span></div>";
     var hh = "";
     for (var i = 0; i < h.time.length; i++) {
