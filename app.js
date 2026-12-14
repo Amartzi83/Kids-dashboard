@@ -477,6 +477,22 @@
   setInterval(fetchWeather, 15 * 60 * 1000);
   setInterval(renderWeather, 5 * 60 * 1000);
 
+  /* בדיקת עדכונים: כל 3 דקות בודק אם יש גרסה חדשה ב-GitHub, ואם כן – טוען מחדש */
+  var myVersion = null;
+  function checkVersion() {
+    var x = new XMLHttpRequest();
+    x.open("GET", "version.txt?t=" + Date.now(), true);
+    x.onload = function () {
+      if (x.status !== 200) return;
+      var v = x.responseText.replace(/\s+/g, "");
+      if (myVersion === null) myVersion = v;
+      else if (v && v !== myVersion) location.replace(location.pathname + "?v=" + v);
+    };
+    x.send();
+  }
+  checkVersion();
+  setInterval(checkVersion, 3 * 60 * 1000);
+
   /* רענון מלא פעם ביום (ב-3 בלילה) כדי לקבל עדכונים */
   setInterval(function () { var d = new Date(); if (d.getHours() === 3 && d.getMinutes() < 2) location.reload(); }, 60 * 1000);
 })();

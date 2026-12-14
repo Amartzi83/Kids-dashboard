@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
 
@@ -133,10 +133,10 @@
   </div>
 </div>
 
-<script src="schedule.js"></script>
-<script src="photos.js"></script>
-<script src="app.js"></script>
-<script src="calendar.js"></script>
-<script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }</script>
+<script src="schedule.js?v=1"></script>
+<script src="photos.js?v=1"></script>
+<script src="app.js?v=1"></script>
+<script src="calendar.js?v=1"></script>
+<script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {}); }</script>
 </body>
 </html>
