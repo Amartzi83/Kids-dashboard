@@ -261,7 +261,45 @@
   function dimFor(g) { return state.group !== "all" && g && g !== state.group; }
 
   function renderSchedule() {
-    renderWeekTable();
+    var w = whichDay(), lessons = SCHOOL.days[w.idx] || [];
+    var now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+    $("schedTitle").textContent = "📚 המערכת של " + w.label + (w.today ? "" : "");
+    var first = lessons.length ? lessonTimes(lessons[0]) : null, last = lessons.length ? lessonTimes(lessons[lessons.length - 1]) : null;
+    $("schedSub").textContent = "יום " + DAYS[w.idx] + " · " + SCHOOL.className +
+      (first && last ? " · " + first[0] + "–" + last[1] : "");
+
+    if (!lessons.length) { $("schedList").innerHTML = '<div class="no-school">אין לימודים 🎉</div>'; return; }
+    var html = "";
+    for (var i = 0; i < lessons.length; i++) {
+      var L = lessons[i], tm = lessonTimes(L), cls = "lesson";
+      if (w.today && tm) {
+        if (mins >= toMin(tm[0]) && mins < toMin(tm[1])) cls += " current";
+        else if (mins >= toMin(tm[1])) cls += " past";
+      }
+      var num = L.h.length > 1 ? L.h[0] + "-" + L.h[L.h.length - 1] : L.h[0];
+      var body = "", ico;
+      if (L.split) {
+        ico = "🔀";
+        for (var s = 0; s < L.split.length; s++) {
+          var S = L.split[s];
+          body += '<div class="split-line' + (dimFor(S.g) ? " dim" : "") + '">' + groupHtml(S.g) + " – " +
+            (SUBJECT_ICONS[S.subj] || "") + " " + esc(S.subj) + (S.t ? ' <span class="meta">(' + esc(S.t) + ")</span>" : "") + "</div>";
+        }
+      } else {
+        ico = SUBJECT_ICONS[L.subj] || "📘";
+        body = '<div class="subj"' + (dimFor(L.g) ? ' style="opacity:.45"' : "") + ">" +
+          (L.g ? groupHtml(L.g) + " – " : "") + esc(L.subj) + "</div>";
+        var meta = [];
+        if (L.t) meta.push("👩‍🏫 " + esc(L.t));
+        if (L.note) meta.push(esc(L.note));
+        if (meta.length || L.color) body += '<div class="meta">' + meta.join(" · ") + (L.color ? colorDot(L.color) : "") + "</div>";
+      }
+      html += '<div class="' + cls + '"><div class="num">' + num + '</div><div class="ico">' + ico + '</div>' +
+        '<div class="body">' + body + "</div>" +
+        (tm ? '<div class="time">' + tm[0] + "<br>" + tm[1] + "</div>" : "") + "</div>";
+    }
+    $("schedList").innerHTML = html;
+
     var btns = $("groupSwitch").getElementsByTagName("button");
     for (var b = 0; b < btns.length; b++) btns[b].className = btns[b].getAttribute("data-g") === state.group ? "on" : "";
   }
@@ -274,8 +312,7 @@
     html += "</tr>";
     var skip = {};
     for (var h = 1; h <= 6; h++) {
-      var bell = SCHOOL.bells[h];
-      html += '<tr><th class="hnum">' + h + (bell ? '<div class="bt">' + bell[0] + "</div>" : "") + "</th>";
+      html += '<tr><th class="hnum">' + h + "</th>";
       for (var dd = 0; dd < 6; dd++) {
         if (skip[dd + "_" + h]) continue;
         var L = null, ls = SCHOOL.days[dd] || [];
@@ -341,6 +378,7 @@
 
   function bind() {
     $("btnSettings").onclick = function () { openModal("settingsModal"); };
+    $("btnWeek").onclick = function () { renderWeekTable(); openModal("weekModal"); };
     var closers = document.querySelectorAll("[data-close]");
     for (var i = 0; i < closers.length; i++) closers[i].onclick = function () { closeModal(this.getAttribute("data-close")); };
     var modals = document.querySelectorAll(".modal");

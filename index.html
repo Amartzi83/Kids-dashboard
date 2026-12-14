@@ -44,26 +44,39 @@
 
   <main id="grid">
 
-    <!-- מערכת שעות שבועית מלאה -->
-    <section class="card schedule-card">
-      <div class="card-title row-between">
-        <span>📚 מערכת שעות – <span id="weekClass"></span></span>
-        <span id="weekLegend" class="legend"></span>
-        <span class="group-switch" id="groupSwitch">
-          <button data-g="all">הכל</button>
-          <button data-g="rainbow">🌈 קשת</button>
-          <button data-g="sun">☀️ שמש</button>
-        </span>
+    <!-- מערכת שעות של היום -->
+    <section class="col sched-col">
+      <div class="card schedule-card">
+        <div class="card-title row-between">
+          <span id="schedTitle">📚 מערכת שעות</span>
+          <span class="group-switch" id="groupSwitch">
+            <button data-g="all">הכל</button>
+            <button data-g="rainbow">🌈 קשת</button>
+            <button data-g="sun">☀️ שמש</button>
+          </span>
+        </div>
+        <div id="schedSub" class="sched-sub"></div>
+        <div id="schedList"></div>
+        <button class="wide-btn" id="btnWeek">📅 כל המערכת השבועית</button>
       </div>
-      <div id="weekTable"></div>
     </section>
 
-    <!-- תחזית שבועית -->
+    <!-- שורה תחתונה: תחזית שבועית -->
     <section class="card week-card">
-      <div id="week" class="week"></div>
+            <div id="week" class="week"></div>
     </section>
 
   </main>
+</div>
+
+<!-- חלון: מערכת שבועית -->
+<div class="modal" id="weekModal">
+  <div class="modal-box wide">
+    <button class="close-btn" data-close="weekModal">✕</button>
+    <h2>📅 מערכת שעות – <span id="weekClass"></span></h2>
+    <div id="weekTable"></div>
+    <div id="weekLegend" class="legend"></div>
+  </div>
 </div>
 
 <!-- חלון: הגדרות -->
