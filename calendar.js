@@ -97,6 +97,19 @@
     if (events === null) { box.innerHTML = '<div class="cal-empty">' + (failed ? "אין חיבור ליומן 😕" : "טוען...") + "</div>"; return; }
     var today = ds(new Date()), list = [];
     for (var i = 0; i < events.length; i++) if (occursOn(events[i], today) && showOnDashboard(events[i])) list.push(events[i]);
+    /* מאחד אירועים כפולים (אותו שם ואותה שעה) לשורה אחת, עם כל השמות */
+    var seen = {}, uniq = [];
+    for (var u = 0; u < list.length; u++) {
+      var key = String(list[u].title || "").replace(/\s+/g, " ").replace(/^ | $/g, "") + "|" + (list[u].allDay ? "all" : (list[u].time || ""));
+      if (!seen[key]) { seen[key] = { ev: list[u], members: (list[u].members || []).slice() }; uniq.push(seen[key]); continue; }
+      var mm = list[u].members || [];
+      for (var z = 0; z < mm.length; z++) if (seen[key].members.indexOf(mm[z]) < 0) seen[key].members.push(mm[z]);
+    }
+    list = [];
+    for (var w = 0; w < uniq.length; w++) {
+      var copy = {}; for (var kk in uniq[w].ev) if (uniq[w].ev.hasOwnProperty(kk)) copy[kk] = uniq[w].ev[kk];
+      copy.members = uniq[w].members; list.push(copy);
+    }
     list.sort(function (a, b) {
       if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
       return (a.time || "") < (b.time || "") ? -1 : 1;
