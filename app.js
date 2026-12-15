@@ -10,12 +10,23 @@
 
   /* מריץ פעולה בשעות קבועות ביום (למשל ["05:00","12:00"]). בודק כל 30 שניות, כך שגם אם הטאבלט "נרדם" לרגע זה עדיין קורה */
   window.atTimes = function (times, fn) {
-    var done = {};
-    setInterval(function () {
-      var d = new Date(), hm = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-      var key = d.toDateString() + " " + hm;
-      for (var i = 0; i < times.length; i++) if (times[i] === hm && !done[key]) { done[key] = true; fn(); }
-    }, 30 * 1000);
+    /* אם הטאבלט "ישן" בדיוק בשעה הזאת – מריץ מיד כשהוא מתעורר (השלמה) */
+    var lastRun = Date.now();
+    function lastSlot(now) {
+      var best = 0;
+      for (var back = 0; back < 2; back++) for (var i = 0; i < times.length; i++) {
+        var p = times[i].split(":"), t = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, +p[0], +p[1], 0).getTime();
+        if (t <= now.getTime() && t > best) best = t;
+      }
+      return best;
+    }
+    function check() {
+      var now = new Date(), slot = lastSlot(now);
+      if (slot > lastRun) { lastRun = now.getTime(); fn(); }
+    }
+    setInterval(check, 30 * 1000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+    window.addEventListener("focus", check);
   };
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function load(key, def) {
@@ -233,19 +244,28 @@
     return best;
   }
 
+  /* איזה יום בתחזית הוא היום (לפי התאריך האמיתי, לא לפי המקום ברשימה) */
+  function todayIndex(d) {
+    var n = new Date(), t = n.getFullYear() + "-" + pad(n.getMonth() + 1) + "-" + pad(n.getDate());
+    for (var i = 0; i < d.time.length; i++) if (d.time[i] >= t) return i;
+    return 0;
+  }
+
   function renderWeather() {
     var data = state.weather; if (!data) return;
     var d = data.daily;
 
     /* שבוע */
     var wh = "";
-    for (var j = 0; j < d.time.length; j++) {
+    var startIdx = todayIndex(d);
+    for (var j = startIdx; j < d.time.length; j++) {
       var dt = new Date(d.time[j] + "T12:00:00");
       var dHeat = heatLevel(dailyMaxDI(data, d.time[j]));
-      var name = j === 0 ? "היום" : (j === 1 ? "מחר" : DAYS[dt.getDay()]);
+      var off = j - startIdx;
+      var name = off === 0 ? "היום" : (off === 1 ? "מחר" : DAYS[dt.getDay()]);
       var badge = d.temperature_2m_max[j] < 14 ? '<span class="hb cold">קר</span>'
         : (dHeat.lvl > 0 ? '<span class="hb heat-' + dHeat.lvl + '">' + ["", "חם קל", "חם", "חם מאוד"][dHeat.lvl] + "</span>" : "");
-      wh += '<div class="day' + (j === 0 ? " today" : "") + '" data-day="' + j + '">' +
+      wh += '<div class="day' + (off === 0 ? " today" : "") + '" data-day="' + j + '">' +
         '<div class="n">' + name + " " + badge + "</div>" +
         '<div class="l2"><span class="i">' + wxIcon(d.weather_code[j], 1) + "</span>" +
         '<span class="mx">' + Math.round(d.temperature_2m_max[j]) + "°</span>" +
@@ -287,7 +307,7 @@
     var heat = heatLevel(dailyMaxDI(data, date));
     var cold = d.temperature_2m_max[j] < 14;
     var html = '<div class="dd-head"><span class="dd-icon">' + wxIcon(d.weather_code[j], 1) + "</span><div>" +
-      '<div class="dd-name">' + (j === 0 ? "היום, " : j === 1 ? "מחר, " : "") + "יום " + DAYS[dt.getDay()] + " " + dt.getDate() + "/" + (dt.getMonth() + 1) + "</div>" +
+      '<div class="dd-name">' + (j - todayIndex(d) === 0 ? "היום, " : j - todayIndex(d) === 1 ? "מחר, " : "") + "יום " + DAYS[dt.getDay()] + " " + dt.getDate() + "/" + (dt.getMonth() + 1) + "</div>" +
       '<div class="dd-desc">' + wxDesc(d.weather_code[j]) + "</div></div></div>";
     html += '<div class="dd-grid">' +
       '<div>🌡️ <b dir="ltr">' + num(d.temperature_2m_min[j]) + "°–" + num(d.temperature_2m_max[j]) + "°</b><span>טמפרטורה</span></div>" +
@@ -528,6 +548,12 @@
   fetchWeather();
   /* עדכון מזג אוויר: בהפעלה, ואחר כך כל יום ב-05:00 וב-12:00 */
   window.atTimes(["05:00", "12:00"], fetchWeather);
+  /* בחצות היום מתחלף מיד בתחזית, גם לפני העדכון של 05:00 */
+  var shownDate = new Date().toDateString();
+  setInterval(function () {
+    var nd = new Date().toDateString();
+    if (nd !== shownDate) { shownDate = nd; renderWeather(); }
+  }, 30 * 1000);
 
   /* בדיקת עדכונים: כל 3 דקות בודק אם יש גרסה חדשה ב-GitHub, ואם כן – טוען מחדש */
   var myVersion = null;
