@@ -10,20 +10,23 @@
     dbUrl: "https://family-shopping-9f8a6-default-rtdb.firebaseio.com",
     path: "calendar/events"
   };
-  /* מציגים רק אירועים של כל המשפחה. אירוע אישי (למשל רק אמא או רק אבא) לא מוצג.
+  /* מציגים אירועים של כל המשפחה, וגם כל אירוע שכולל את שקד או את גפן.
+     אירוע אישי של ההורים בלבד (רק אמא, רק אבא, או שניהם) לא מוצג.
      כל שורה = בן משפחה אחד, עם כל השמות שבהם הוא יכול להופיע ביומן */
   var FAMILY = [["אבא", "אהרון"], ["אמא", "אורית"], ["גפן"], ["שקד"]];
-  function forEveryone(ev) {
+  var KIDS = ["גפן", "שקד"];
+  function has(mem, names) {
+    for (var n = 0; n < names.length; n++) for (var m = 0; m < mem.length; m++)
+      if (String(mem[m]).replace(/^\s+|\s+$/g, "") === names[n]) return true;
+    return false;
+  }
+  function showOnDashboard(ev) {
     var mem = ev.members;
     if (!mem || !mem.length) return true;          /* בלי שמות = לכולם */
     if (typeof mem === "string") mem = [mem];
-    for (var f = 0; f < FAMILY.length; f++) {
-      var found = false;
-      for (var n = 0; n < FAMILY[f].length; n++) for (var m = 0; m < mem.length; m++)
-        if (String(mem[m]).replace(/^\s+|\s+$/g, "") === FAMILY[f][n]) found = true;
-      if (!found) return false;
-    }
-    return true;
+    if (has(mem, KIDS)) return true;               /* כולל את אחת הבנות */
+    for (var f = 0; f < FAMILY.length; f++) if (!has(mem, FAMILY[f])) return false;
+    return true;                                    /* כל המשפחה */
   }
 
   var MEMBERS = {
@@ -93,7 +96,7 @@
     var box = $("calList"); if (!box) return;
     if (events === null) { box.innerHTML = '<div class="cal-empty">' + (failed ? "אין חיבור ליומן 😕" : "טוען...") + "</div>"; return; }
     var today = ds(new Date()), list = [];
-    for (var i = 0; i < events.length; i++) if (occursOn(events[i], today) && forEveryone(events[i])) list.push(events[i]);
+    for (var i = 0; i < events.length; i++) if (occursOn(events[i], today) && showOnDashboard(events[i])) list.push(events[i]);
     list.sort(function (a, b) {
       if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
       return (a.time || "") < (b.time || "") ? -1 : 1;
