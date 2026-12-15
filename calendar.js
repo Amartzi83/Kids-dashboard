@@ -10,6 +10,22 @@
     dbUrl: "https://family-shopping-9f8a6-default-rtdb.firebaseio.com",
     path: "calendar/events"
   };
+  /* מציגים רק אירועים של כל המשפחה. אירוע אישי (למשל רק אמא או רק אבא) לא מוצג.
+     כל שורה = בן משפחה אחד, עם כל השמות שבהם הוא יכול להופיע ביומן */
+  var FAMILY = [["אבא", "אהרון"], ["אמא", "אורית"], ["גפן"], ["שקד"]];
+  function forEveryone(ev) {
+    var mem = ev.members;
+    if (!mem || !mem.length) return true;          /* בלי שמות = לכולם */
+    if (typeof mem === "string") mem = [mem];
+    for (var f = 0; f < FAMILY.length; f++) {
+      var found = false;
+      for (var n = 0; n < FAMILY[f].length; n++) for (var m = 0; m < mem.length; m++)
+        if (String(mem[m]).replace(/^\s+|\s+$/g, "") === FAMILY[f][n]) found = true;
+      if (!found) return false;
+    }
+    return true;
+  }
+
   var MEMBERS = {
     "אבא": "#3b82f6", "אמא": "#ec4899", "גפן": "#10b981", "שקד": "#f59e0b"
   };
@@ -77,7 +93,7 @@
     var box = $("calList"); if (!box) return;
     if (events === null) { box.innerHTML = '<div class="cal-empty">' + (failed ? "אין חיבור ליומן 😕" : "טוען...") + "</div>"; return; }
     var today = ds(new Date()), list = [];
-    for (var i = 0; i < events.length; i++) if (occursOn(events[i], today)) list.push(events[i]);
+    for (var i = 0; i < events.length; i++) if (occursOn(events[i], today) && forEveryone(events[i])) list.push(events[i]);
     list.sort(function (a, b) {
       if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
       return (a.time || "") < (b.time || "") ? -1 : 1;
