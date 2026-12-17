@@ -120,7 +120,7 @@ var SUBJECT_ICONS = {
 var GEFEN_SCHOOL = {
   kid: "גפן",
   kidIcon: "💚",
-  className: "",
+  className: "כיתה ה'1",
   bells: SCHOOL.bells,
   groups: SCHOOL.groups,
   colors: SCHOOL.colors,
