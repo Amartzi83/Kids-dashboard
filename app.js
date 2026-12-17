@@ -384,6 +384,7 @@
           body += '<div class="split-line' + (dimFor(S.g) ? " dim" : "") + '">' + groupHtml(S.g) + " – " +
             (SUBJECT_ICONS[S.subj] || "") + " " + esc(S.subj) + (S.t ? ' <span class="meta">(' + esc(S.t) + ")</span>" : "") + "</div>";
         }
+        if (L.note) body += '<div class="meta">' + esc(L.note) + "</div>";
       } else {
         ico = SUBJECT_ICONS[L.subj] || "📘";
         body = '<div class="subj"' + (dimFor(L.g) ? ' style="opacity:.45"' : "") + ">" +

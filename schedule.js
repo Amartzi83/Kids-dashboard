@@ -78,7 +78,7 @@ var SCHOOL = {
     ],
     /* חמישי */
     [
-      { h: [1, 2], split: [
+      { h: [1, 2], note: "🙋‍♀️ שקד – אצל רונית", split: [
         { g: "rainbow", subj: "שפה" },
         { g: "sun", subj: "מתמטיקה" }
       ] },
@@ -114,4 +114,11 @@ var SUBJECT_ICONS = {
    משנים את השם ל-GEFEN_SCHOOL, kid: "גפן", ממלאים את הימים,
    ומוסיפים אותה לרשימה כאן: [SCHOOL, GEFEN_SCHOOL]
    ========================================================= */
-var SCHEDULES = [SCHOOL];
+/* גפן – באותה כיתה (ה'2), אותה מערכת. ההבדל: ההערות האישיות שלה */
+var GEFEN_SCHOOL = JSON.parse(JSON.stringify(SCHOOL));
+GEFEN_SCHOOL.kid = "גפן";
+GEFEN_SCHOOL.kidIcon = "💚";
+delete GEFEN_SCHOOL.days[4][0].note;                       /* ההערה של שקד ביום חמישי */
+GEFEN_SCHOOL.days[2][2].note = "🙋‍♀️ גפן – אצל רונית";      /* שלישי, שעה 3 – כישורי חיים */
+
+var SCHEDULES = [SCHOOL, GEFEN_SCHOOL];
