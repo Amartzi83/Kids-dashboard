@@ -364,7 +364,7 @@
     $("schedTitle").textContent = "📚 המערכת של " + SCH().kid + " – " + w.label;
     renderKidSwitch();
     var first = lessons.length ? lessonTimes(lessons[0]) : null, last = lessons.length ? lessonTimes(lessons[lessons.length - 1]) : null;
-    $("schedSub").textContent = "יום " + DAYS[w.idx] + " · " + SCH().className +
+    $("schedSub").textContent = "יום " + DAYS[w.idx] + (SCH().className ? " · " + SCH().className : "") +
       (first && last ? " · " + first[0] + "–" + last[1] : "");
 
     if (!lessons.length) { $("schedList").innerHTML = '<div class="no-school">אין לימודים 🎉</div>'; return; }
@@ -421,7 +421,7 @@
   }
 
   function renderWeekTable() {
-    $("weekClass").textContent = SCH().kid + " · " + SCH().className;
+    $("weekClass").textContent = SCH().kid + (SCH().className ? " · " + SCH().className : "");
     var nowD = new Date(), today = nowD.getDay(), mins = nowD.getHours() * 60 + nowD.getMinutes();
     var html = '<table class="wtable"><tr><th class="hnum">שעה</th>';
     for (var d = 0; d < 6; d++) html += "<th" + (d === today ? ' class="today"' : "") + ">" + DAYS[d] + "</th>";
